@@ -1,0 +1,149 @@
+-- // Pet ESP + Randomizer + Mutator GUI for Pet Simulator 🐾
+-- // Made by: Mad Eye Bunny Mizzi
+
+-- // CONFIGURATION
+local bestPets = {
+    "Squirrel", "Tanuki", "Peacock", "Capybara", "Shiba Inu",
+    "Spaghetti Sloth", "French Fry Ferret", "Sushi Bear", "Bagel Bunny"
+}
+
+local petTable = {
+    ["Common Egg"] = { "Dog", "Bunny", "Golden Lab" },
+    ["Uncommon Egg"] = { "Chicken", "Black Bunny", "Cat", "Deer" },
+    ["Rare Egg"] = { "Pig", "Monkey", "Rooster", "Orange Tabby", "Spotted Deer" },
+    ["Legendary Egg"] = { "Cow", "Polar Bear", "Sea Otter", "Turtle", "Silver Monkey" },
+    ["Mythical Egg"] = { "Grey Mouse", "Brown Mouse", "Squirrel", "Red Giant Ant" },
+    ["Bug Egg"] = { "Snail", "Caterpillar", "Giant Ant", "Praying Mantis" },
+    ["Night Egg"] = { "Frog", "Hedgehog", "Mole", "Echo Frog", "Night Owl" },
+    ["Bee Egg"] = { "Bee", "Honey Bee", "Bear Bee", "Petal Bee" },
+    ["Anti Bee Egg"] = { "Wasp", "Moth", "Tarantula Hawk" },
+    ["Oasis Egg"] = { "Meerkat", "Sand Snake", "Axolotl" },
+    ["Paradise Egg"] = { "Ostrich", "Peacock", "Capybara" },
+    ["Dinosaur Egg"] = { "Raptor", "Triceratops", "Stegosaurus" },
+    ["Primal Egg"] = { "Parasaurolophus", "Iguanodon", "Pachycephalosaurus" },
+    ["Zen Egg"] = { "Shiba Inu", "Nihonzaru", "Tanuki" },
+    ["Gourmet Egg"] = { "Bagel Bunny", "Pancake Mole", "Sushi Bear", "Spaghetti Sloth", "French Fry Ferret" }
+}
+
+-- // UI Creation
+local ScreenGui = Instance.new("ScreenGui", game.Players.LocalPlayer:WaitForChild("PlayerGui"))
+ScreenGui.Name = "PetESPGui"
+
+local frame = Instance.new("Frame", ScreenGui)
+frame.Position = UDim2.new(0, 20, 0, 150)
+frame.Size = UDim2.new(0, 200, 0, 220)
+frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+frame.BorderSizePixel = 0
+frame.BackgroundTransparency = 0.2
+
+local function createButton(name, yPos, callback)
+    local button = Instance.new("TextButton", frame)
+    button.Size = UDim2.new(1, -20, 0, 30)
+    button.Position = UDim2.new(0, 10, 0, yPos)
+    button.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.Font = Enum.Font.Gotham
+    button.Text = name
+    button.TextSize = 14
+    button.MouseButton1Click:Connect(function()
+        flashEffect(button)
+        callback()
+    end)
+end
+
+-- // ESP + Randomizer Logic
+local truePetMap = {}
+local autoRandomizing = false
+local showOnlyBest = false
+
+local function randomizeNearbyEggs()
+    for _, v in pairs(workspace.Eggs:GetDescendants()) do
+        if v:IsA("Model") and v:FindFirstChild("Model") and not truePetMap[v] then
+            local eggName = v.Name
+            local basePart = v:FindFirstChildWhichIsA("BasePart")
+            if petTable[eggName] and basePart then
+                local pets = petTable[eggName]
+                local chosen = pets[math.random(1, #pets)]
+
+                if showOnlyBest and not table.find(bestPets, chosen) then
+                    continue
+                end
+
+                truePetMap[v] = chosen
+
+                -- ESP Billboard
+                local billboard = v:FindFirstChild("PetESP")
+                if not billboard then
+                    billboard = Instance.new("BillboardGui")
+                    billboard.Name = "PetESP"
+                    billboard.Size = UDim2.new(0, 200, 0, 50)
+                    billboard.StudsOffset = Vector3.new(0, 3, 0)
+                    billboard.AlwaysOnTop = true
+                    billboard.Adornee = basePart
+                    billboard.Parent = v
+
+                    local textLabel = Instance.new("TextLabel")
+                    textLabel.Size = UDim2.new(1, 0, 1, 0)
+                    textLabel.BackgroundTransparency = 1
+                    textLabel.TextColor3 = Color3.new(1, 1, 1)
+                    textLabel.TextStrokeTransparency = 0
+                    textLabel.TextScaled = true
+                    textLabel.Text = chosen
+                    textLabel.Font = Enum.Font.FredokaOne
+                    textLabel.Parent = billboard
+                else
+                    billboard.TextLabel.Text = chosen
+                end
+
+                -- Highlight
+                if not v:FindFirstChildOfClass("Highlight") then
+                    local highlight = Instance.new("Highlight")
+                    highlight.FillTransparency = 0.5
+                    highlight.OutlineTransparency = 1
+                    highlight.Parent = v
+                end
+            end
+        end
+    end
+end
+
+-- // Flash effect
+local function flashEffect(button)
+    local originalColor = button.BackgroundColor3
+    button.BackgroundColor3 = Color3.new(1, 1, 1)
+    wait(0.1)
+    button.BackgroundColor3 = originalColor
+end
+
+-- // Buttons
+createButton("🎲 Randomize", 10, randomizeNearbyEggs)
+
+createButton("♻️ Auto-Randomize", 50, function()
+    autoRandomizing = not autoRandomizing
+    task.spawn(function()
+        while autoRandomizing do
+            randomizeNearbyEggs()
+            task.wait(2)
+        end
+    end)
+end)
+
+createButton("✅ Best Pets Only", 90, function()
+    showOnlyBest = not showOnlyBest
+    truePetMap = {} -- Clear so ESP refreshes
+    randomizeNearbyEggs()
+end)
+
+createButton("🧼 Clear ESPs", 130, function()
+    for _, v in pairs(workspace.Eggs:GetDescendants()) do
+        if v:FindFirstChild("PetESP") then v.PetESP:Destroy() end
+        if v:FindFirstChildOfClass("Highlight") then v:FindFirstChildOfClass("Highlight"):Destroy() end
+    end
+    truePetMap = {}
+end)
+
+createButton("🔁 Reset All", 170, function()
+    showOnlyBest = false
+    truePetMap = {}
+    randomizeNearbyEggs()
+end)
